@@ -6,14 +6,14 @@ export default defineConfig({
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['html', { open: 'never' }], ['github']] : 'list',
-  use: { baseURL: 'http://localhost:4173/copa-involves/', trace: 'retain-on-failure' },
+  use: { baseURL: 'http://localhost:4173/', trace: 'retain-on-failure' },
   projects: [
     { name: 'celular', use: { ...devices['Pixel 7'] } },
     { name: 'computador', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {
     command: 'npm run build:demo && npx vite preview --mode demo --outDir dist-demo --port 4173 --strictPort',
-    url: 'http://localhost:4173/copa-involves/',
+    url: 'http://localhost:4173/',
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },

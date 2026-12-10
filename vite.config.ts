@@ -22,9 +22,9 @@ const csp = (): Plugin => ({
     html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
 });
 
-// O GitHub Pages serve o site em https://<usuario>.github.io/copa-involves/
+// O GitHub Pages serve o site na raiz de https://copainvolves.github.io/
 export default defineConfig(({ mode }) => ({
-  base: process.env.VITE_BASE ?? '/copa-involves/',
+  base: process.env.VITE_BASE ?? '/',
   plugins: [react(), csp()],
   build: { sourcemap: true, outDir: mode === 'demo' ? 'dist-demo' : 'dist' },
 }));

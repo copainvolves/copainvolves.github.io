@@ -34,3 +34,36 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: relatorio-playwright, path: playwright-report, retention-days: 7 }
+
+  # Publica no GitHub Pages quando um push no main passa em todos os testes.
+  # Fica no mesmo workflow porque, disparada por workflow_run, a publicação
+  # não achava o arquivo do site ("No artifacts named github-pages").
+  publicar:
+    needs: [verificar, ponta-a-ponta]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+      - id: pages
+        uses: actions/deploy-pages@v5

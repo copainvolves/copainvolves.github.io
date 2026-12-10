@@ -13,7 +13,7 @@ npm install
 npm run dev:demo
 ```
 
-Abre em http://localhost:5173/copa-involves/. Para usar o Supabase de verdade, copie `.env.example` para `.env.local`, preencha a URL e a chave `anon` e rode `npm run dev`.
+Abre em http://localhost:5173/. Para usar o Supabase de verdade, copie `.env.example` para `.env.local`, preencha a URL e a chave `anon` e rode `npm run dev`.
 
 ## Testes
 
@@ -36,7 +36,7 @@ Conta do GitHub: **pessoal (jrkraeski)**. Confira com `gh auth status` antes de 
    - Em *URL Configuration*, coloque o endereço do site.
 3. Aplique as migrações: `npx supabase link --project-ref <ref>` e `npx supabase db push --remote` (ou rode o workflow "Aplicar migrações no Supabase").
 4. No *SQL Editor*, defina o dono: `update public.dono set email = 'seu@email';` (fica fora do repositório). Quem entra com esse e-mail vira dono. Depois, na página Organização, confira a chave Pix e o WhatsApp.
-5. **GitHub**: crie o repositório `copa-involves`, em *Settings > Pages* escolha "GitHub Actions" e em *Settings > Secrets and variables > Actions > Variables* crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. A chave `anon` é pública por natureza; a segurança está nas regras do banco. **Nunca** coloque a `service_role` no repositório.
+5. **GitHub**: o repositório é `copainvolves/copainvolves.github.io` (organização da conta pessoal), e o site fica em https://copainvolves.github.io/. Em *Settings > Pages* escolha "GitHub Actions" e em *Settings > Secrets and variables > Actions > Variables* crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. A chave `anon` é pública por natureza; a segurança está nas regras do banco. **Nunca** coloque a `service_role` no repositório.
 6. Faça push no `main`: o workflow "Testes" roda e, se passar, "Publicar site" coloca no ar.
 
 O workflow "Manter o Supabase ativo" faz uma leitura por dia para o projeto gratuito não ser pausado.
