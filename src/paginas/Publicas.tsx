@@ -107,7 +107,10 @@ export function ChavePagina({ aoEscolher, org }: { aoEscolher?: (p: Partida) => 
               : 'A chave é sorteada no dia 18, ao vivo, só com quem estiver confirmado e com check-in feito.'}
           </p>
         </div>
-        <Link className="botao peq" to="/telao">Abrir telão</Link>
+        <div className="linha-acoes nao-imprimir">
+          {t && <button className="botao peq" onClick={() => window.print()}>Imprimir chave</button>}
+          <Link className="botao peq" to="/telao">Abrir telão</Link>
+        </div>
       </div>
       {nome && <div className="sorteio" aria-live="polite">{nome}</div>}
       {t && r.chave ? (

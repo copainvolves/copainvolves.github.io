@@ -5,7 +5,8 @@ import { useAcao, useApi, useAuditoria, useDadosPrivados, usePerguntar, usePubli
 import { Carregando, ChipSituacao, ErroCarga } from '../componentes/basicos';
 import { VisaoChave } from '../componentes/VisaoChave';
 import type { Partida } from '../lib/chave';
-import { dataHora, LIGAS, linkZap, resumo, timePorId } from '../lib/torneio';
+import { baixarArquivo, gerarCsv } from '../lib/planilha';
+import { dataHora, LIGAS, linkZap, resumo, SITUACAO, timePorId } from '../lib/torneio';
 
 const ACOES: Record<string, string> = {
   confirmar_pagamento: 'Confirmou pagamento', recusar_pagamento: 'Recusou pagamento', desfazer_confirmacao: 'Desfez confirmação',
@@ -252,7 +253,20 @@ function Todos({ p, priv }: { p: Publico; priv: Map<string, DadosPrivados> }) {
   const r = resumo(p);
   return (
     <section className="painel" aria-labelledby="todos">
-      <h3 id="todos" style={{ marginBottom: 6 }}>Todos os inscritos</h3>
+      <div className="cabeca" style={{ marginBottom: 6 }}>
+        <h3 id="todos">Todos os inscritos</h3>
+        <button className="botao peq" disabled={!r.ordenadas.length} onClick={() => baixarArquivo(
+          `copa-involves-inscritos-${new Date().toISOString().slice(0, 10)}.csv`,
+          gerarCsv([
+            ['Nº', 'Apelido', 'Nome completo', 'WhatsApp', 'Time', 'Situação', 'Check-in', 'Inscrição manual', 'Inscrito em', 'Confirmado em'],
+            ...r.ordenadas.map((i) => [
+              r.numero(i.id), i.apelido, priv.get(i.id)?.nome_completo, priv.get(i.id)?.whatsapp, timePorId(i.time_id).nome,
+              SITUACAO[i.situacao].texto, i.presente, i.manual, dataHora(i.criado_em), i.confirmado_em && dataHora(i.confirmado_em),
+            ]),
+          ]),
+        )}>Baixar planilha</button>
+      </div>
+      <p className="apagado pequeno">A planilha tem dados pessoais: guarde só enquanto precisar e apague depois do evento.</p>
       <div className="rolar">
         <table className="empilha">
           <thead><tr><th>Jogador</th><th>Contato</th><th>Situação</th><th>Ações</th></tr></thead>

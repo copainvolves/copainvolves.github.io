@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { montarChave, nomeRodada, type Resultado } from './chave';
 import { codigoPix, crc16 } from './pix';
+import { gerarCsv } from './planilha';
 import { dividirPremio, reais } from './premio';
 import { diasPara, linkZap, LISTA_TIMES } from './torneio';
 
@@ -113,5 +114,13 @@ describe('apoio', () => {
   it('a lista de times não tem nome repetido e tem cor válida', () => {
     expect(new Set(LISTA_TIMES.map((t) => t.nome.toLowerCase())).size).toBe(LISTA_TIMES.length);
     expect(LISTA_TIMES.every((t) => /^#[0-9a-f]{6}$/.test(t.cor))).toBe(true);
+  });
+});
+
+describe('planilha', () => {
+  it('usa ponto e vírgula, aspas quando precisa e bloqueia fórmulas', () => {
+    const csv = gerarCsv([['Apelido', 'Presente'], ['Zé; "o brabo"', true], ['=HYPERLINK("x")', false]]);
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv.slice(1).split('\r\n')).toEqual(['Apelido;Presente', '"Zé; ""o brabo""";Sim', "\"'=HYPERLINK(\"\"x\"\")\";Não"]);
   });
 });

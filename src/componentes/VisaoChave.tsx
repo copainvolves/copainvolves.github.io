@@ -79,7 +79,7 @@ export function VisaoChave({ torneio, chave, aoEscolher, animar }: Props) {
         </div>
       </div>
       {chave.terceiro && (
-        <section className="rodada" style={{ width: 'min(250px, 100%)' }} aria-label="Disputa de 3º lugar">
+        <section className="rodada terceiro" style={{ width: 'min(250px, 100%)' }} aria-label="Disputa de 3º lugar">
           <h3>Disputa de 3º lugar</h3>
           <CaixaPartida torneio={torneio} p={chave.terceiro} aoEscolher={aoEscolher} daVez={chave.proxima?.chave === 't'} />
         </section>

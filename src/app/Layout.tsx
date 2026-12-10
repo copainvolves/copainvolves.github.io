@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { DemoApi } from '../api/demoApi';
 import { Escudo } from '../componentes/basicos';
 import { useApi, useMeusDados, usePublico, useSessao } from './contexto';
@@ -14,6 +14,9 @@ export function Layout() {
   useMeusDados(!!sessao);
   const org = sessao?.papel === 'organizador' || sessao?.papel === 'dono';
 
+  // O menu "Mais" fica aberto só na página em que foi aberto: trocou de página, fecha.
+  const [maisEm, setMaisEm] = useState<string | null>(null);
+  const mais = maisEm === pathname;
   useEffect(() => {
     window.scrollTo(0, 0);
     document.getElementById('conteudo')?.focus({ preventScroll: true });
@@ -74,6 +77,33 @@ export function Layout() {
           entre colegas, sem ligação com a EA Sports.
         </div>
       </footer>
+      {/* No celular: barra fixa embaixo, ao alcance do polegar. */}
+      <nav className="menu-celular" aria-label="Seções principais">
+        <NavLink to="/" end><Icone d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />Início</NavLink>
+        <NavLink to="/inscricao"><Icone d="M5 3h10l4 4v14H5zM14 3v5h5M8 13h8M8 17h5" />{minha ? 'Minha vaga' : 'Inscrição'}</NavLink>
+        <NavLink to="/chave"><Icone d="M3 5h5v4H3zM3 15h5v4H3zM8 7h3v10H8M11 12h4M15 10h6v4h-6z" />Chave</NavLink>
+        <button type="button" aria-expanded={mais} aria-controls="menu-mais" onClick={() => setMaisEm(mais ? null : pathname)}>
+          <Icone d="M5 12h.01M12 12h.01M19 12h.01" grossa />Mais
+        </button>
+      </nav>
+      {mais && (
+        <div className="menu-mais" id="menu-mais">
+          <NavLink to="/inscritos">Inscritos</NavLink>
+          <NavLink to="/premios">Prêmios</NavLink>
+          <NavLink to="/regulamento">Regulamento</NavLink>
+          {org && <NavLink to="/organizacao">Organização</NavLink>}
+          <NavLink to="/privacidade">Privacidade</NavLink>
+        </div>
+      )}
     </>
+  );
+}
+
+function Icone({ d, grossa }: { d: string; grossa?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor"
+      strokeWidth={grossa ? 3.2 : 1.9} strokeLinecap="round" strokeLinejoin="round">
+      <path d={d} />
+    </svg>
   );
 }
