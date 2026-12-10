@@ -29,7 +29,7 @@ Conta do GitHub: **pessoal (jrkraeski)**. Confira com `gh auth status` antes de 
 
 1. **Supabase** (plano gratuito): crie o projeto em supabase.com, região São Paulo.
 2. Em *Authentication > Providers > Email*, deixe ligado e desligue "Confirm email" por link. Em *Authentication > Email Templates > Magic Link*, troque o corpo por um texto com `{{ .Token }}` (o código de 6 números).
-3. Aplique as migrações: `npx supabase link --project-ref <ref>` e `npx supabase db push` (ou rode o workflow "Aplicar migrações no Supabase").
+3. Aplique as migrações: `npx supabase link --project-ref <ref>` e `npx supabase db push --remote` (ou rode o workflow "Aplicar migrações no Supabase").
 4. Confira em *Table Editor > config* a chave Pix, o WhatsApp e o `email_dono`. Quem entra com o `email_dono` vira dono automaticamente.
 5. **GitHub**: crie o repositório `copa-involves`, em *Settings > Pages* escolha "GitHub Actions" e em *Settings > Secrets and variables > Actions > Variables* crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. A chave `anon` é pública por natureza; a segurança está nas regras do banco. **Nunca** coloque a `service_role` no repositório.
 6. Faça push no `main`: o workflow "Testes" roda e, se passar, "Publicar site" coloca no ar.
