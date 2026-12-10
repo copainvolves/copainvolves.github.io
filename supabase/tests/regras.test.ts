@@ -55,6 +55,16 @@ describe('inscrição', () => {
     ]);
   });
 
+  it('chave Pix e WhatsApp da organização só para quem entrou', async () => {
+    expect(Object.keys((await linhas(null, 'select * from public.config'))[0] as object)).not.toContain('whatsapp_org');
+    await expect(linhas(null, 'select * from public.contato')).rejects.toThrow(/permission denied/);
+    expect(await linhas(ana, 'select pix_chave from public.contato')).toHaveLength(1);
+    await expect(como(db, ana, () => db.query('update public.contato set pix_chave = \'golpe\''))).rejects.toThrow(/permission denied/);
+    await rpc(db, dono, 'atualizar_config', [JSON.stringify({ pix_chave: 'nova@chave.com', limite_vagas: 24 })]);
+    expect(await linhas(ana, 'select pix_chave from public.contato')).toEqual([{ pix_chave: 'nova@chave.com' }]);
+    expect(await linhas(null, 'select limite_vagas from public.config')).toEqual([{ limite_vagas: 24 }]);
+  });
+
   it('visitante e outro jogador não leem nome nem WhatsApp', async () => {
     await inscrever(ana, 'Aninha', 1);
     await expect(linhas(null, 'select * from public.dados_privados')).rejects.toThrow(/permission denied/);

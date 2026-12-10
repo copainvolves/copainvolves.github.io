@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Api, DadosInscricao, DadosPrivados, Papel, Publico, RegistroAuditoria, Sessao } from './tipos';
 
+const CONTATO_VAZIO = { pix_chave: '', pix_nome: '', pix_cidade: '', pix_banco: '', whatsapp_org: '' };
+
 const BUCKET = 'comprovantes';
 const TIPOS_ACEITOS: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
 export const TAMANHO_MAXIMO = 5 * 1024 * 1024;
@@ -76,7 +78,14 @@ export class SupabaseApi implements Api {
       this.sb.from('resultados').select('chave, a, b, gols_a, gols_b, penaltis'),
     ]);
     for (const x of [c, i, t, r]) if (x.error) erro(x.error);
-    return { config: c.data, inscricoes: i.data ?? [], torneio: t.data, resultados: r.data ?? [] };
+    // Chave Pix e WhatsApp da organização só para quem entrou no site.
+    let contato = CONTATO_VAZIO;
+    if ((await this.sb.auth.getSession()).data.session) {
+      const k = await this.sb.from('contato').select('pix_chave, pix_nome, pix_cidade, pix_banco, whatsapp_org').maybeSingle();
+      if (k.error) erro(k.error);
+      if (k.data) contato = k.data;
+    }
+    return { config: { ...c.data, ...contato }, inscricoes: i.data ?? [], torneio: t.data, resultados: r.data ?? [] };
   }
 
   async meusDados() {

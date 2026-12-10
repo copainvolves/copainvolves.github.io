@@ -165,6 +165,8 @@ export class DemoApi implements Api {
 
   async publico(): Promise<Publico> {
     const { email_dono: _, ...config } = this.s.config;
+    // Como no banco: visitante não vê chave Pix nem WhatsApp da organização.
+    if (!this.eu()) Object.assign(config, { pix_chave: '', pix_nome: '', pix_cidade: '', pix_banco: '', whatsapp_org: '' });
     return structuredClone({ config, inscricoes: this.s.inscricoes, torneio: this.s.torneio, resultados: this.s.resultados });
   }
   async meusDados() {
