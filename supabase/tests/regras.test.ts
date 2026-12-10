@@ -30,6 +30,18 @@ describe('contas', () => {
     ]);
   });
 
+  it('o e-mail do dono fica numa tabela fechada e pode ser de fora da empresa', async () => {
+    expect(await linhas(null, 'select * from public.config')).toHaveLength(1);
+    expect(Object.keys((await linhas(null, 'select * from public.config'))[0] as object)).not.toContain('email_dono');
+    await expect(linhas(null, 'select * from public.dono')).rejects.toThrow(/permission denied/);
+    await expect(linhas(ana, 'select * from public.dono')).rejects.toThrow(/permission denied/);
+    await db.query("update public.dono set email = 'dono.pessoal@gmail.com'");
+    const novo = await criarConta(db, 'Dono.Pessoal@gmail.com');
+    const r = await db.query<{ id: string; papel: string }>('select id, papel from public.perfis where papel in (\'dono\', \'organizador\') order by papel');
+    expect(r.rows).toEqual([{ id: dono, papel: 'organizador' }, { id: novo, papel: 'dono' }]);
+    await expect(criarConta(db, 'outro@gmail.com')).rejects.toThrow('Use seu e-mail @involves.com');
+  });
+
   it('jogador vê só o próprio perfil', async () => {
     expect(await linhas(ana, 'select email from public.perfis')).toEqual([{ email: 'ana@involves.com' }]);
   });

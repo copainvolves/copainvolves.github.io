@@ -142,7 +142,8 @@ export class DemoApi implements Api {
   }
   async enviarCodigo(email: string) {
     if (!/^[^@\s]+@[^@\s]+$/.test(email)) falha('Digite um e-mail válido.');
-    if (email.split('@')[1].toLowerCase() !== this.s.config.dominio_email) falha(`Use seu e-mail @${this.s.config.dominio_email}.`);
+    const e = email.trim().toLowerCase();
+    if (e !== this.s.config.email_dono && e.split('@')[1] !== this.s.config.dominio_email) falha(`Use seu e-mail @${this.s.config.dominio_email}.`);
   }
   async verificarCodigo(email: string, codigo: string) {
     if (codigo !== CODIGO_DEMO) falha('Código inválido ou vencido. Peça um novo.');

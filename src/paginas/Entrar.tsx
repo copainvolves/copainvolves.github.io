@@ -19,8 +19,9 @@ export function Entrar() {
   const pedirCodigo = async (e: React.FormEvent) => {
     e.preventDefault();
     const limpo = email.trim().toLowerCase();
-    if (!/^[^@\s]+@involves\.com$/.test(limpo)) {
-      setErro('Use seu e-mail @involves.com.');
+    // O domínio é conferido no banco, que abre exceção só para o e-mail do dono.
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(limpo)) {
+      setErro('Digite um e-mail válido.');
       return;
     }
     setErro('');
