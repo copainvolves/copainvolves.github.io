@@ -28,7 +28,7 @@ export function Inicio() {
             <div className="placar" aria-live="polite">
               <div>
                 <b>{contagem}</b>
-                <span>{dias !== null && dias > 1 ? 'para o pontapé' : dias !== null && dias >= 0 ? 'é dia de jogo' : 'a copa já rolou'}</span>
+                <span>{dias === null ? 'para o pontapé' : dias > 1 ? 'para o pontapé' : dias >= 0 ? 'é dia de jogo' : 'a copa já rolou'}</span>
               </div>
               <div>
                 <b>{r?.confirmadas.length ?? 0}</b>
@@ -42,7 +42,7 @@ export function Inicio() {
             <div className="linha-acoes">
               {minha ? (
                 <Link className="botao principal" to="/inscricao">Ver minha inscrição</Link>
-              ) : r?.abertas ? (
+              ) : !r || r.abertas ? (
                 <Link className="botao principal" to="/inscricao">Garantir minha vaga</Link>
               ) : (
                 <Link className="botao principal" to="/chave">Ver a chave</Link>
