@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import type { DadosPrivados, Inscricao, Publico, Sessao } from '../api/tipos';
@@ -13,7 +14,7 @@ const ACOES: Record<string, string> = {
   check_in: 'Check-in', desfazer_check_in: 'Desfez check-in', abrir_inscricoes: 'Abriu inscrições', fechar_inscricoes: 'Fechou inscrições',
   atualizar_config: 'Mudou a configuração', inscrever_manual: 'Inscreveu manualmente', remover_inscricao: 'Removeu inscrição',
   sortear: 'Sorteou a chave', zerar_chave: 'Zerou a chave', lancar_placar: 'Lançou placar', apagar_placar: 'Apagou placar',
-  definir_papel: 'Mudou papel', apagar_dados_pessoais: 'Apagou dados pessoais',
+  definir_papel: 'Mudou papel', apagar_dados_pessoais: 'Apagou dados pessoais', definir_convite: 'Mudou o código de convite',
 };
 
 export function Organizacao() {
@@ -21,11 +22,15 @@ export function Organizacao() {
   const pub = usePublico();
   const org = sessao.data?.papel === 'organizador' || sessao.data?.papel === 'dono';
   const privados = useDadosPrivados(org);
+  const api = useApi();
+  const emails = useQuery({ queryKey: ['emails'], queryFn: () => api.emailsJogadores(), enabled: org });
   if (sessao.isLoading) return <div className="envolve secao"><Carregando /></div>;
   if (!org) return <Navigate to="/" replace />;
   if (pub.error) return <div className="envolve secao"><ErroCarga erro={pub.error} tentar={() => pub.refetch()} /></div>;
   if (!pub.data) return <div className="envolve secao"><Carregando /></div>;
-  const priv = new Map((privados.data ?? []).map((d) => [d.inscricao_id, d]));
+  const dadosPriv = new Map((privados.data ?? []).map((d) => [d.inscricao_id, d]));
+  // Contato de cada inscrição: e-mail da conta e, se houver, nome e WhatsApp.
+  const priv: Contatos = new Map(pub.data.inscricoes.map((i) => [i.id, { ...dadosPriv.get(i.id), email: i.user_id ? emails.data?.[i.user_id] : undefined }]));
   return (
     <div className="envolve secao">
       <div className="cabeca">
@@ -41,6 +46,7 @@ export function Organizacao() {
         <Placares p={pub.data} />
         <Todos p={pub.data} priv={priv} />
         <Manual p={pub.data} />
+        <Convite />
         <Configuracao p={pub.data} />
         {sessao.data?.papel === 'dono' && <Dono />}
         <Historico p={pub.data} />
@@ -49,17 +55,19 @@ export function Organizacao() {
   );
 }
 
-function Contato({ d }: { d?: DadosPrivados }) {
-  if (!d) return <span className="apagado">sem dados</span>;
-  return (
-    <>
-      {d.nome_completo},{' '}
-      <a href={linkZap(d.whatsapp)} target="_blank" rel="noopener noreferrer">{d.whatsapp}</a>
-    </>
-  );
+type Contatos = Map<string, Partial<DadosPrivados> & { email?: string }>;
+
+function Contato({ d }: { d?: Partial<DadosPrivados> & { email?: string } }) {
+  const partes = [
+    d?.nome_completo && <span key="n">{d.nome_completo}</span>,
+    d?.email && <a key="e" href={`mailto:${d.email}`}>{d.email}</a>,
+    d?.whatsapp && <a key="w" href={linkZap(d.whatsapp)} target="_blank" rel="noopener noreferrer">WhatsApp {d.whatsapp}</a>,
+  ].filter(Boolean);
+  if (!partes.length) return <span className="apagado">sem contato</span>;
+  return <>{partes.flatMap((p, i) => (i ? [', ', p] : [p]))}</>;
 }
 
-function Pagamentos({ p, priv }: { p: Publico; priv: Map<string, DadosPrivados> }) {
+function Pagamentos({ p, priv }: { p: Publico; priv: Contatos }) {
   const api = useApi();
   const perguntar = usePerguntar();
   const recado = useRecado();
@@ -246,7 +254,7 @@ function Placares({ p }: { p: Publico }) {
   );
 }
 
-function Todos({ p, priv }: { p: Publico; priv: Map<string, DadosPrivados> }) {
+function Todos({ p, priv }: { p: Publico; priv: Contatos }) {
   const api = useApi();
   const perguntar = usePerguntar();
   const { executar, ocupado } = useAcao();
@@ -258,9 +266,9 @@ function Todos({ p, priv }: { p: Publico; priv: Map<string, DadosPrivados> }) {
         <button className="botao peq" disabled={!r.ordenadas.length} onClick={() => baixarArquivo(
           `copa-involves-inscritos-${new Date().toISOString().slice(0, 10)}.csv`,
           gerarCsv([
-            ['Nº', 'Apelido', 'Nome completo', 'WhatsApp', 'Time', 'Situação', 'Check-in', 'Inscrição manual', 'Inscrito em', 'Confirmado em'],
+            ['Nº', 'Nome na chave', 'E-mail', 'WhatsApp', 'Time', 'Situação', 'Check-in', 'Inscrição manual', 'Inscrito em', 'Confirmado em'],
             ...r.ordenadas.map((i) => [
-              r.numero(i.id), i.apelido, priv.get(i.id)?.nome_completo, priv.get(i.id)?.whatsapp, timePorId(i.time_id).nome,
+              r.numero(i.id), i.apelido, priv.get(i.id)?.email, priv.get(i.id)?.whatsapp, timePorId(i.time_id).nome,
               SITUACAO[i.situacao].texto, i.presente, i.manual, dataHora(i.criado_em), i.confirmado_em && dataHora(i.confirmado_em),
             ]),
           ]),
@@ -308,16 +316,16 @@ function Todos({ p, priv }: { p: Publico; priv: Map<string, DadosPrivados> }) {
 function Manual({ p }: { p: Publico }) {
   const api = useApi();
   const { executar, ocupado } = useAcao();
-  const [f, setF] = useState({ nome: '', apelido: '', whatsapp: '', time: '', pago: false });
+  const [f, setF] = useState({ apelido: '', whatsapp: '', time: '', pago: false });
   const donos = new Set(p.inscricoes.map((i) => i.time_id));
   if (p.torneio) return null;
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     const ok = await executar(
-      () => api.inscreverManual({ nome: f.nome, apelido: f.apelido, whatsapp: f.whatsapp, timeId: Number(f.time) }, f.pago),
+      () => api.inscreverManual({ nome: '', apelido: f.apelido, whatsapp: f.whatsapp, timeId: Number(f.time) }, f.pago),
       `${f.apelido} inscrito.`,
     );
-    if (ok) setF({ nome: '', apelido: '', whatsapp: '', time: '', pago: false });
+    if (ok) setF({ apelido: '', whatsapp: '', time: '', pago: false });
   };
   return (
     <section className="painel" aria-labelledby="manual">
@@ -325,11 +333,10 @@ function Manual({ p }: { p: Publico }) {
       <p className="apagado pequeno">Para convidados aprovados pela comissão ou para quem não conseguiu entrar no site.</p>
       <form onSubmit={enviar}>
         <div className="dois">
-          <div className="campo"><label htmlFor="m-nome">Nome completo</label><input id="m-nome" required maxLength={80} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></div>
-          <div className="campo"><label htmlFor="m-apelido">Apelido na chave</label><input id="m-apelido" required maxLength={20} value={f.apelido} onChange={(e) => setF({ ...f, apelido: e.target.value })} /></div>
+          <div className="campo"><label htmlFor="m-apelido">Nome na chave</label><input id="m-apelido" required maxLength={20} value={f.apelido} onChange={(e) => setF({ ...f, apelido: e.target.value })} /></div>
+          <div className="campo"><label htmlFor="m-zap">WhatsApp <span className="dica">opcional</span></label><input id="m-zap" inputMode="tel" maxLength={24} value={f.whatsapp} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} /></div>
         </div>
         <div className="dois">
-          <div className="campo"><label htmlFor="m-zap">WhatsApp</label><input id="m-zap" required inputMode="tel" maxLength={24} value={f.whatsapp} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} /></div>
           <div className="campo">
             <label htmlFor="m-time">Time</label>
             <select id="m-time" required value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })}>
@@ -344,6 +351,38 @@ function Manual({ p }: { p: Publico }) {
         </div>
         <label className="marcar campo"><input type="checkbox" checked={f.pago} onChange={(e) => setF({ ...f, pago: e.target.checked })} /> Pagamento já conferido no extrato</label>
         <button className="botao principal peq" disabled={ocupado}>Inscrever jogador</button>
+      </form>
+    </section>
+  );
+}
+
+function Convite() {
+  const api = useApi();
+  const { executar, ocupado } = useAcao();
+  const atual = useQuery({ queryKey: ['convite'], queryFn: () => api.verConvite() });
+  const [novo, setNovo] = useState('');
+  const ligado = !!atual.data;
+  const gerar = () => {
+    const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const n = crypto.getRandomValues(new Uint32Array(6));
+    setNovo('COPA-' + Array.from(n, (x) => letras[x % letras.length]).join(''));
+  };
+  return (
+    <section className="painel" aria-labelledby="convite">
+      <h3 id="convite" style={{ marginBottom: 6 }}>Código de convite</h3>
+      <p className="apagado pequeno">
+        Desligado, qualquer pessoa com o link cria acesso (a vaga só vale com o Pix conferido por você). Se aparecer gente de fora, ligue:
+        quem for criar acesso precisa do código, que você manda no grupo. Quem já tem acesso não é afetado.
+      </p>
+      <p style={{ margin: '10px 0' }}>
+        {atual.isLoading ? 'Carregando…' : ligado ? <>Ligado. Código atual: <b>{atual.data}</b></> : <>Desligado: qualquer um cria acesso.</>}
+      </p>
+      <form className="linha-acoes" onSubmit={(e) => { e.preventDefault(); executar(() => api.definirConvite(novo), 'Código de convite salvo.').then((ok) => ok && setNovo('')); }}>
+        <input aria-label="Novo código de convite" placeholder="Ex.: COPA-2026" maxLength={24} style={{ flex: '1 1 180px', textTransform: 'uppercase' }}
+          value={novo} onChange={(e) => setNovo(e.target.value)} />
+        <button type="button" className="botao peq" onClick={gerar}>Gerar</button>
+        <button className="botao peq principal" disabled={ocupado || !novo.trim()}>{ligado ? 'Trocar código' : 'Ligar convite'}</button>
+        {ligado && <button type="button" className="botao peq" disabled={ocupado} onClick={() => executar(() => api.definirConvite(''), 'Convite desligado.')}>Desligar</button>}
       </form>
     </section>
   );
@@ -410,12 +449,12 @@ function Dono() {
       <h3 id="dono" style={{ marginBottom: 6 }}>Comissão organizadora</h3>
       <p className="apagado pequeno">Só você, como dono, define quem organiza. A pessoa precisa ter entrado no site pelo menos uma vez.</p>
       <form className="linha-acoes" onSubmit={(e) => { e.preventDefault(); executar(() => api.definirPapel(email, 'organizador'), `${email} agora é organizador.`); }}>
-        <input aria-label="E-mail da pessoa" type="email" placeholder="nome@involves.com" style={{ flex: '1 1 240px' }} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input aria-label="E-mail da pessoa" type="email" placeholder="email@exemplo.com" style={{ flex: '1 1 240px' }} value={email} onChange={(e) => setEmail(e.target.value)} />
         <button className="botao peq principal" disabled={ocupado || !email}>Tornar organizador</button>
         <button type="button" className="botao peq" disabled={ocupado || !email} onClick={() => executar(() => api.definirPapel(email, 'jogador'), `${email} voltou a ser jogador.`)}>Tirar da organização</button>
       </form>
       <h3 style={{ margin: '22px 0 6px' }}>Apagar dados pessoais</h3>
-      <p className="apagado pequeno">Previsto para 17/01/2027. Apaga nomes, WhatsApps e comprovantes; apelidos, times e a chave ficam como histórico. Depois, apague as contas em Authentication, no painel do Supabase.</p>
+      <p className="apagado pequeno">Previsto para 17/01/2027. Apaga WhatsApps, nomes e comprovantes; os nomes na chave, os times e a chave ficam como histórico. Depois, apague as contas em Authentication, no painel do Supabase.</p>
       <button className="botao peq perigo" disabled={ocupado}
         onClick={async () => (await perguntar({ texto: 'Apagar todos os nomes, WhatsApps e comprovantes? Não dá para desfazer.', ok: 'Apagar dados', perigo: true })) !== null && executar(() => api.apagarDadosPessoais(), 'Dados pessoais apagados.')}>
         Apagar dados pessoais

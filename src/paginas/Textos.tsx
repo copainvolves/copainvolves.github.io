@@ -7,7 +7,7 @@ const PERMISSOES: [string, boolean, boolean, boolean][] = [
   ['Fazer a própria inscrição e escolher o time', false, true, true],
   ['Ver e editar os próprios dados', false, true, true],
   ['Enviar o próprio comprovante', false, true, true],
-  ['Ver nome, e-mail, WhatsApp e comprovante dos outros', false, false, true],
+  ['Ver e-mail e comprovante dos outros', false, false, true],
   ['Confirmar ou recusar pagamento', false, false, true],
   ['Fazer check-in, abrir e fechar inscrições', false, false, true],
   ['Sortear a chave e lançar placares', false, false, true],
@@ -28,7 +28,7 @@ export function Regulamento() {
         <div className="painel">
           <h3>1. Quem pode jogar</h3>
           <ol>
-            <li>Colaboradores da Involves, com inscrição feita pelo próprio e-mail @involves.com.</li>
+            <li>Colegas da Involves e convidados aprovados pela organização. Cada pessoa faz a própria inscrição, com o e-mail que quiser.</li>
             <li>Convidados de fora só entram se a comissão organizadora aprovar e fizer a inscrição por eles.</li>
             <li>Cada pessoa tem uma inscrição só.</li>
           </ol>
@@ -85,7 +85,7 @@ export function Regulamento() {
           </ol>
           <h3>7. Chamada, atraso e W.O.</h3>
           <ol>
-            <li>A organização chama cada partida pelo apelido e avisa no WhatsApp. A próxima partida aparece em destaque na chave e no telão.</li>
+            <li>A organização chama cada partida pelo nome na chave. A próxima partida aparece em destaque na chave e no telão.</li>
             <li>O jogador tem 5 minutos para se apresentar. Depois disso, perde por W.O., registrado como 3 a 0.</li>
             <li>Se os dois faltarem, os dois saem e o adversário da fase seguinte avança.</li>
           </ol>
@@ -146,11 +146,9 @@ export function Privacidade() {
           <table className="empilha">
             <thead><tr><th>Dado</th><th>Para quê</th><th>Quem vê</th><th>Até quando</th></tr></thead>
             <tbody>
-              <tr><td data-rotulo="Dado">E-mail @involves.com</td><td data-rotulo="Para quê">Entrar no site</td><td data-rotulo="Quem vê">Você e a organização</td><td data-rotulo="Até quando">17/01/2027</td></tr>
-              <tr><td data-rotulo="Dado">Nome completo</td><td data-rotulo="Para quê">Conferir o Pix no extrato</td><td data-rotulo="Quem vê">Você e a organização</td><td data-rotulo="Até quando">17/01/2027</td></tr>
-              <tr><td data-rotulo="Dado">WhatsApp</td><td data-rotulo="Para quê">Chamar para a partida</td><td data-rotulo="Quem vê">Você e a organização</td><td data-rotulo="Até quando">17/01/2027</td></tr>
+              <tr><td data-rotulo="Dado">E-mail e senha</td><td data-rotulo="Para quê">Entrar no site e falar com você</td><td data-rotulo="Quem vê">E-mail: você e a organização. Senha: ninguém (fica cifrada)</td><td data-rotulo="Até quando">17/01/2027</td></tr>
               <tr><td data-rotulo="Dado">Comprovante do Pix</td><td data-rotulo="Para quê">Conferir o pagamento</td><td data-rotulo="Quem vê">Você e a organização</td><td data-rotulo="Até quando">Apagado na confirmação do pagamento</td></tr>
-              <tr><td data-rotulo="Dado">Apelido, time e situação</td><td data-rotulo="Para quê">Lista pública e chave</td><td data-rotulo="Quem vê">Todos</td><td data-rotulo="Até quando">Ficam como histórico do torneio</td></tr>
+              <tr><td data-rotulo="Dado">Nome na chave, time e situação</td><td data-rotulo="Para quê">Lista pública e chave</td><td data-rotulo="Quem vê">Todos</td><td data-rotulo="Até quando">Ficam como histórico do torneio</td></tr>
             </tbody>
           </table>
         </div>
@@ -158,7 +156,7 @@ export function Privacidade() {
           <h3>Como protegemos</h3>
           <ol>
             <li>As regras de acesso ficam no banco de dados: ninguém lê dados de outra pessoa, nem mexendo no navegador.</li>
-            <li>Entrada sem senha, com código de uso único enviado ao seu e-mail.</li>
+            <li>Senha guardada cifrada pelo serviço de login, que nem a organização consegue ler. O e-mail é confirmado com um código de uso único.</li>
             <li>Comprovantes numa pasta privada, abertos pela organização por link temporário de 5 minutos.</li>
             <li>Toda ação da organização fica registrada, com autor e horário.</li>
             <li>O site não usa rastreadores, anúncios nem serviços de terceiros, e as fontes são servidas pelo próprio site.</li>

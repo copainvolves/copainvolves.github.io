@@ -99,13 +99,22 @@ export interface Api {
 
   sessao(): Promise<Sessao | null>;
   aoMudarSessao(cb: () => void): () => void;
-  enviarCodigo(email: string): Promise<void>;
+  /** O convite só é exigido para criar conta; quem já entrou antes pode deixar vazio. */
+  enviarCodigo(email: string, convite?: string): Promise<void>;
   verificarCodigo(email: string, codigo: string): Promise<void>;
+  /** Login normal, depois do primeiro acesso. */
+  entrarComSenha(email: string, senha: string): Promise<void>;
+  /** Cria ou troca a senha de quem acabou de entrar com o código. */
+  definirSenha(senha: string): Promise<void>;
+  /** Se a organização ligou o convite, a tela de primeiro acesso pede o código dele. */
+  precisaConvite(): Promise<boolean>;
   sair(): Promise<void>;
 
   publico(): Promise<Publico>;
   meusDados(): Promise<DadosPrivados | null>;
   todosDadosPrivados(): Promise<DadosPrivados[]>;
+  /** E-mail de cada jogador (por user_id), só para a organização. */
+  emailsJogadores(): Promise<Record<string, string>>;
   auditoria(): Promise<RegistroAuditoria[]>;
   aoMudarDados(cb: () => void): () => void;
 
@@ -127,6 +136,8 @@ export interface Api {
   zerarChave(): Promise<void>;
   lancarPlacar(p: Placar): Promise<void>;
   apagarPlacar(chave: string): Promise<void>;
+  verConvite(): Promise<string>;
+  definirConvite(codigo: string): Promise<void>;
   definirPapel(email: string, papel: Exclude<Papel, 'dono'>): Promise<void>;
   apagarDadosPessoais(): Promise<number>;
 }

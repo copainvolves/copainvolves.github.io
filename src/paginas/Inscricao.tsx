@@ -11,11 +11,10 @@ import { codigoPix } from '../lib/pix';
 import { reais } from '../lib/premio';
 import { dataHora, linkZap, resumo, timePorId } from '../lib/torneio';
 
+// Inscrição simples: o nome que aparece na chave e o time. A organização fala com
+// o jogador pelo e-mail da conta.
 export const esquemaDados = z.object({
-  nome: z.string().trim().min(5, 'Digite nome e sobrenome.').max(80, 'Nome muito longo.')
-    .refine((v) => v.split(/\s+/).length >= 2, 'Digite nome e sobrenome.'),
-  apelido: z.string().trim().min(2, 'O apelido precisa ter de 2 a 20 letras.').max(20, 'O apelido precisa ter de 2 a 20 letras.'),
-  whatsapp: z.string().trim().refine((v) => { const n = v.replace(/\D/g, '').length; return n >= 10 && n <= 13; }, 'Confira o WhatsApp: use DDD e número.'),
+  apelido: z.string().trim().min(2, 'O nome na chave precisa ter de 2 a 20 letras.').max(20, 'O nome na chave precisa ter de 2 a 20 letras.'),
   aceite: z.literal(true, { error: 'Confirme que leu o regulamento.' }),
 });
 type FormDados = z.infer<typeof esquemaDados>;
@@ -33,10 +32,10 @@ export function Inscricao() {
 
   if (!sessao.data)
     return (
-      <Moldura titulo="Inscrição" lead="Três etapas: seus dados, seu time e o pagamento.">
+      <Moldura titulo="Inscrição" lead="Duas etapas: seu nome e time, depois o pagamento.">
         <div className="painel">
-          <p>Para se inscrever, entre com seu e-mail @involves.com. Não precisa de senha: você recebe um código no e-mail.</p>
-          <Link className="botao principal" to="/entrar">Entrar com e-mail</Link>
+          <p>Para se inscrever, entre com seu e-mail e senha. Primeira vez? Crie seu acesso em um minuto.</p>
+          <Link className="botao principal" to="/entrar">Entrar ou criar acesso</Link>
         </div>
       </Moldura>
     );
@@ -59,8 +58,8 @@ export function Inscricao() {
     );
 
   return (
-    <Moldura titulo={minha ? 'Editar inscrição' : 'Inscrição'} lead={minha ? 'Ajuste seus dados ou troque de time.' : 'Três etapas: seus dados, seu time e o pagamento.'}>
-      <Assistente p={p} sessao={sessao.data} minha={minha} privado={meus.data ?? null} aoTerminar={() => setEditando(false)} />
+    <Moldura titulo={minha ? 'Editar inscrição' : 'Inscrição'} lead={minha ? 'Troque seu nome na chave ou seu time.' : 'Duas etapas: seu nome e time, depois o pagamento.'}>
+      <Assistente p={p} sessao={sessao.data} minha={minha} aoTerminar={() => setEditando(false)} />
     </Moldura>
   );
 }
@@ -86,7 +85,7 @@ function Moldura({ titulo, lead, children }: { titulo?: string; lead?: string; c
 function Etapas({ atual }: { atual: number }) {
   return (
     <ol className="etapas" aria-label="Etapas da inscrição">
-      {['Seus dados', 'Seu time', 'Pagamento'].map((t, i) => (
+      {['Nome e time', 'Pagamento'].map((t, i) => (
         <li key={t} className={i + 1 < atual ? 'feita' : ''} aria-current={i + 1 === atual ? 'step' : undefined}>
           {i + 1}. {t}
         </li>
@@ -95,27 +94,20 @@ function Etapas({ atual }: { atual: number }) {
   );
 }
 
-function Assistente({ p, sessao, minha, privado, aoTerminar }: { p: Publico; sessao: Sessao; minha: TInscricao | null; privado: DadosPrivados | null; aoTerminar: () => void }) {
+function Assistente({ p, sessao, minha, aoTerminar }: { p: Publico; sessao: Sessao; minha: TInscricao | null; aoTerminar: () => void }) {
   const api = useApi();
   const recado = useRecado();
   const { executar, ocupado } = useAcao();
-  const [etapa, setEtapa] = useState(1);
-  const [dados, setDados] = useState<FormDados | null>(null);
   const [time, setTime] = useState<number | null>(minha?.time_id ?? null);
   const form = useForm<FormDados>({
     resolver: zodResolver(esquemaDados),
-    defaultValues: {
-      nome: privado?.nome_completo ?? '',
-      apelido: minha?.apelido ?? '',
-      whatsapp: privado?.whatsapp ?? '',
-      aceite: (minha ? true : undefined) as true,
-    },
+    defaultValues: { apelido: minha?.apelido ?? '', aceite: (minha ? true : undefined) as true },
   });
   const e = form.formState.errors;
 
-  const salvar = async () => {
-    if (!dados || !time) return recado('Escolha um time na lista.', true);
-    const d = { apelido: dados.apelido, nome: dados.nome, whatsapp: dados.whatsapp, timeId: time };
+  const salvar = async (dados: FormDados) => {
+    if (!time) return recado('Escolha um time na lista.', true);
+    const d = { apelido: dados.apelido, nome: '', whatsapp: '', timeId: time };
     const ok = await executar(
       () => (minha ? api.editarInscricao(d) : api.fazerInscricao(d)),
       minha ? 'Inscrição atualizada.' : 'Inscrição feita. Agora é só pagar o Pix.',
@@ -123,64 +115,38 @@ function Assistente({ p, sessao, minha, privado, aoTerminar }: { p: Publico; ses
     if (ok) aoTerminar();
   };
 
-  if (etapa === 1)
-    return (
-      <>
-        <Etapas atual={1} />
-        <form className="painel" noValidate onSubmit={form.handleSubmit((v) => { setDados(v); setEtapa(2); window.scrollTo(0, 0); })}>
-          <p className="apagado pequeno">Entrando como {sessao.email}.</p>
-          <div className="campo">
-            <label htmlFor="nome">Nome completo <span className="dica">para conferir o Pix no extrato</span></label>
-            <input id="nome" autoComplete="name" maxLength={80} aria-invalid={!!e.nome} aria-describedby={e.nome ? 'erro-nome' : undefined} {...form.register('nome')} />
-            {e.nome && <div className="erro-campo" id="erro-nome">{e.nome.message}</div>}
-          </div>
-          <div className="dois">
-            <div className="campo">
-              <label htmlFor="apelido">Apelido na chave <span className="dica">até 20 letras</span></label>
-              <input id="apelido" maxLength={20} placeholder="Ex.: Zé Kraeski" aria-invalid={!!e.apelido} aria-describedby={e.apelido ? 'erro-apelido' : undefined} {...form.register('apelido')} />
-              {e.apelido && <div className="erro-campo" id="erro-apelido">{e.apelido.message}</div>}
-            </div>
-            <div className="campo">
-              <label htmlFor="whatsapp">WhatsApp <span className="dica">para chamar sua partida</span></label>
-              <input id="whatsapp" inputMode="tel" autoComplete="tel" maxLength={24} placeholder="(48) 99999-9999" aria-invalid={!!e.whatsapp} aria-describedby={e.whatsapp ? 'erro-zap' : undefined} {...form.register('whatsapp')} />
-              {e.whatsapp && <div className="erro-campo" id="erro-zap">{e.whatsapp.message}</div>}
-            </div>
-          </div>
-          <div className="campo">
-            <label className="marcar">
-              <input type="checkbox" {...form.register('aceite')} aria-invalid={!!e.aceite} />
-              <span>
-                Li o <Link to="/regulamento">regulamento</Link> e a <Link to="/privacidade">política de privacidade</Link>, e sei que a vaga só vale com o pagamento confirmado pela organização.
-              </span>
-            </label>
-            {e.aceite && <div className="erro-campo">{e.aceite.message}</div>}
-          </div>
-          <p className="apagado pequeno">Nome completo e WhatsApp só a organização vê. Na lista pública aparecem o apelido e o time.</p>
-          <div className="linha-acoes">
-            <button className="botao principal" type="submit">Continuar</button>
-            {minha && <button className="botao" type="button" onClick={aoTerminar}>Voltar</button>}
-          </div>
-        </form>
-      </>
-    );
-
   return (
     <>
-      <Etapas atual={2} />
-      <div className="painel">
-        <SeletorTime escolhido={time} aoEscolher={setTime} inscricoes={p.inscricoes} meuId={minha?.id} />
-        <div className="linha-acoes" style={{ marginTop: 16, justifyContent: 'space-between' }}>
-          <span className="pequeno" aria-live="polite">
-            {time ? <>Seu time: <b>{timePorId(time).nome}</b></> : <span className="apagado">Escolha um time na lista.</span>}
-          </span>
-          <div className="linha-acoes">
-            <button className="botao" type="button" onClick={() => setEtapa(1)}>Voltar</button>
-            <button className="botao principal" type="button" disabled={ocupado} onClick={salvar}>
-              {minha ? 'Salvar alterações' : 'Confirmar inscrição'}
-            </button>
-          </div>
+      <Etapas atual={1} />
+      <form className="painel" noValidate onSubmit={form.handleSubmit(salvar)}>
+        <p className="apagado pequeno" style={{ marginTop: 0 }}>Entrando como {sessao.email}.</p>
+        <div className="campo">
+          <label htmlFor="apelido">Seu nome na chave <span className="dica">até 20 letras, aparece para todo mundo</span></label>
+          <input id="apelido" maxLength={20} placeholder="Ex.: Zé Kraeski" aria-invalid={!!e.apelido}
+            aria-describedby={e.apelido ? 'erro-apelido' : undefined} {...form.register('apelido')} />
+          {e.apelido && <div className="erro-campo" id="erro-apelido">{e.apelido.message}</div>}
         </div>
-      </div>
+        <fieldset className="campo" style={{ border: 0, padding: 0, margin: '0 0 16px' }}>
+          <legend className="rotulo">Seu time</legend>
+          <SeletorTime escolhido={time} aoEscolher={setTime} inscricoes={p.inscricoes} meuId={minha?.id} />
+          <p className="pequeno" aria-live="polite" style={{ marginBottom: 0 }}>
+            {time ? <>Escolhido: <b>{timePorId(time).nome}</b></> : <span className="apagado">Escolha um time na lista.</span>}
+          </p>
+        </fieldset>
+        <div className="campo">
+          <label className="marcar">
+            <input type="checkbox" {...form.register('aceite')} aria-invalid={!!e.aceite} />
+            <span>
+              Li o <Link to="/regulamento">regulamento</Link> e a <Link to="/privacidade">política de privacidade</Link>, e sei que a vaga só vale com o pagamento confirmado pela organização.
+            </span>
+          </label>
+          {e.aceite && <div className="erro-campo">{e.aceite.message}</div>}
+        </div>
+        <div className="linha-acoes">
+          <button className="botao principal" type="submit" disabled={ocupado}>{minha ? 'Salvar alterações' : 'Confirmar inscrição'}</button>
+          {minha && <button className="botao" type="button" onClick={aoTerminar}>Voltar</button>}
+        </div>
+      </form>
     </>
   );
 }
@@ -245,10 +211,6 @@ function MinhaInscricao({ p, minha, privado, aoEditar }: { p: Publico; minha: TI
           <h3>{minha.apelido}, {t.nome}</h3>
           {listaEspera ? <span className="chip espera">Lista de espera</span> : <ChipSituacao inscricao={minha} />}
         </div>
-        <p className="apagado pequeno" style={{ margin: 0 }}>
-          {privado?.nome_completo}
-          {privado?.whatsapp && `, WhatsApp ${privado.whatsapp}`}
-        </p>
         {minha.situacao === 'confirmado' && (
           <p style={{ margin: '12px 0 0' }}>
             {naChave ? 'Você está na chave. Boa sorte!' : 'Vaga garantida. No dia 18, faça o check-in com a organização até 18h45.'}

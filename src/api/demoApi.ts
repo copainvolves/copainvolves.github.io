@@ -10,7 +10,8 @@ import type {
 
 interface Estado {
   config: Config & { email_dono: string };
-  perfis: { id: string; email: string; papel: Papel }[];
+  convite: string;
+  perfis: { id: string; email: string; papel: Papel; senha?: string }[];
   inscricoes: Inscricao[];
   privados: DadosPrivados[];
   arquivos: Record<string, string>;
@@ -20,9 +21,10 @@ interface Estado {
   sessao: string | null;
 }
 
-const CHAVE = 'copa-involves-demo-v1';
+const CHAVE = 'copa-involves-demo-v2';
 export const CODIGO_DEMO = '123456';
-export const EMAIL_DONO_DEMO = 'jose.kraeski@involves.com';
+export const EMAIL_DONO_DEMO = 'organizacao.demo@gmail.com';
+export const CONVITE_DEMO = 'COPA26';
 
 const falha = (msg: string): never => {
   throw new Error(msg);
@@ -32,10 +34,10 @@ const id = () => crypto.randomUUID();
 
 function estadoInicial(): Estado {
   const config: Estado['config'] = {
-    pix_chave: 'jose.kraeski@involves.com', pix_nome: 'Jose Kraeski', pix_cidade: 'Florianopolis', pix_banco: 'Nubank',
+    pix_chave: 'copa.demo@exemplo.com', pix_nome: 'Organizacao Copa', pix_cidade: 'Florianopolis', pix_banco: 'Nubank',
     whatsapp_org: '+55 48 99999-0000', valor_centavos: 1500, divisao: [60, 30, 10], limite_vagas: 32,
     inscricoes_abertas: true, prazo: '2026-12-16T23:59:00-03:00', data_evento: '2026-12-18T19:00:00-03:00',
-    dominio_email: 'involves.com', email_dono: EMAIL_DONO_DEMO,
+    dominio_email: '', email_dono: EMAIL_DONO_DEMO,
   };
   const exemplos: [string, string, string, Inscricao['situacao']][] = [
     ['Bruninho', 'Bruno Costa', 'Real Madrid', 'confirmado'],
@@ -66,7 +68,7 @@ function estadoInicial(): Estado {
       motivo_recusa: situacao === 'recusado' ? 'Não encontrei o Pix no extrato.' : null,
     });
   });
-  return { config, perfis: [], inscricoes, privados, arquivos: {}, torneio: null, resultados: [], auditoria: [], sessao: null };
+  return { config, convite: '', perfis: [], inscricoes, privados, arquivos: {}, torneio: null, resultados: [], auditoria: [], sessao: null };
 }
 
 export class DemoApi implements Api {
@@ -111,15 +113,15 @@ export class DemoApi implements Api {
     if (!this.s.config.inscricoes_abertas || Date.now() > Date.parse(this.s.config.prazo)) falha('As inscrições estão fechadas.');
   }
   private validar(d: DadosInscricao, ignorar?: string) {
-    if (d.apelido.trim().length < 2 || d.apelido.trim().length > 20) falha('O apelido precisa ter de 2 a 20 letras.');
-    if (d.nome.trim().split(/\s+/).length < 2) falha('Digite nome e sobrenome.');
+    if (d.apelido.trim().length < 2 || d.apelido.trim().length > 20) falha('O nome na chave precisa ter de 2 a 20 letras.');
+    if (d.nome.trim().length > 80) falha('O nome completo passa de 80 letras.');
     const dig = d.whatsapp.replace(/\D/g, '').length;
-    if (dig < 10 || dig > 13) falha('Confira o WhatsApp: use DDD e número.');
+    if (d.whatsapp.trim() && (dig < 10 || dig > 13)) falha('Confira o WhatsApp: use DDD e número.');
     if (!TIMES.some((t) => t.id === d.timeId)) falha('Escolha um time da lista.');
     const outros = this.s.inscricoes.filter((i) => i.id !== ignorar);
     if (outros.some((i) => i.time_id === d.timeId)) falha('Esse time já tem dono. Escolha outro.');
     if (outros.some((i) => i.apelido.trim().toLowerCase() === d.apelido.trim().toLowerCase()))
-      falha('Esse apelido já está em uso. Escolha outro.');
+      falha('Esse nome já está na chave. Escolha outro.');
   }
   private ins(idIns: string) {
     return this.s.inscricoes.find((i) => i.id === idIns) ?? falha('Inscrição não encontrada.');
@@ -140,10 +142,12 @@ export class DemoApi implements Api {
     this.ouvintesSessao.add(cb);
     return () => void this.ouvintesSessao.delete(cb);
   }
-  async enviarCodigo(email: string) {
+  async enviarCodigo(email: string, convite = '') {
     if (!/^[^@\s]+@[^@\s]+$/.test(email)) falha('Digite um e-mail válido.');
     const e = email.trim().toLowerCase();
-    if (e !== this.s.config.email_dono && e.split('@')[1] !== this.s.config.dominio_email) falha(`Use seu e-mail @${this.s.config.dominio_email}.`);
+    const novo = !this.s.perfis.some((p) => p.email === e);
+    if (novo && e !== this.s.config.email_dono && convite.trim().toUpperCase() !== this.s.convite)
+      falha('Código de convite inválido. Peça o código no grupo do campeonato.');
   }
   async verificarCodigo(email: string, codigo: string) {
     if (codigo !== CODIGO_DEMO) falha('Código inválido ou vencido. Peça um novo.');
@@ -156,6 +160,24 @@ export class DemoApi implements Api {
     this.s.sessao = p.id;
     this.salvar();
     this.ouvintesSessao.forEach((cb) => cb());
+  }
+  async entrarComSenha(email: string, senha: string) {
+    const p = this.s.perfis.find((x) => x.email === email.trim().toLowerCase());
+    if (!p || !p.senha || p.senha !== senha) falha('E-mail ou senha incorretos. Esqueceu a senha? Use "Primeiro acesso ou esqueci a senha".');
+    this.s.sessao = p!.id;
+    this.salvar();
+    this.ouvintesSessao.forEach((cb) => cb());
+  }
+  async definirSenha(senha: string) {
+    const p = this.eu() ?? falha('Entre com o código antes de criar a senha.');
+    if (senha.length < 8) falha('Senha fraca: use pelo menos 8 caracteres, misturando letras e números.');
+    if (p.senha === senha) falha('A nova senha precisa ser diferente da anterior.');
+    // Só demonstração: no site de verdade a senha fica no Supabase Auth, nunca no navegador.
+    p.senha = senha;
+    this.salvar();
+  }
+  async precisaConvite() {
+    return this.s.convite !== '';
   }
   async sair() {
     this.s.sessao = null;
@@ -173,6 +195,10 @@ export class DemoApi implements Api {
     if (!this.eu()) return null;
     const m = this.minha();
     return m ? structuredClone(this.priv(m.id)) : null;
+  }
+  async emailsJogadores() {
+    this.exigirOrganizador();
+    return Object.fromEntries(this.s.perfis.map((p) => [p.id, p.email]));
   }
   async todosDadosPrivados() {
     this.exigirOrganizador();
@@ -358,6 +384,18 @@ export class DemoApi implements Api {
     this.exigirOrganizador();
     this.s.resultados = this.s.resultados.filter((x) => x.chave !== chave);
     this.auditar('apagar_placar', chave);
+    this.salvar();
+  }
+  async verConvite() {
+    this.exigirOrganizador();
+    return this.s.convite;
+  }
+  async definirConvite(codigo: string) {
+    this.exigirOrganizador();
+    const v = codigo.trim().toUpperCase();
+    if (v && !/^[A-Z0-9-]{4,24}$/.test(v)) falha('O código de convite precisa ter de 4 a 24 letras, números ou hífen.');
+    this.s.convite = v;
+    this.auditar('definir_convite', null);
     this.salvar();
   }
   async definirPapel(email: string, papel: Exclude<Papel, 'dono'>) {

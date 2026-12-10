@@ -5,19 +5,20 @@ test('jogador se inscreve, envia comprovante e a organização confirma e sortei
   await expect(page.getByRole('heading', { name: /Copa Involves/ })).toBeVisible();
 
   await page.getByRole('link', { name: 'Garantir minha vaga' }).click();
-  await page.getByRole('link', { name: 'Entrar com e-mail' }).click();
-  await page.getByLabel('E-mail da Involves').fill('carla.mendes@involves.com');
+  await page.getByRole('link', { name: 'Entrar ou criar acesso' }).click();
+  await page.getByRole('button', { name: 'Criar acesso ou trocar senha' }).click();
+  await page.getByLabel('E-mail').fill('carla.mendes@gmail.com');
   await page.getByRole('button', { name: 'Receber código' }).click();
   await page.getByLabel('Código de 6 números').fill('123456');
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirmar código' }).click();
+  await page.getByLabel('Nova senha').fill('carlinha2026');
+  await page.getByLabel('Repita a senha').fill('carlinha2026');
+  await page.getByRole('button', { name: 'Salvar senha e continuar' }).click();
 
-  await page.getByLabel(/Nome completo/).fill('Carla Mendes');
-  await page.getByLabel(/Apelido na chave/).fill('Carlinha');
-  await page.getByLabel(/WhatsApp/).fill('(48) 99123-4567');
-  await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByLabel(/Seu nome na chave/).fill('Carlinha');
   await page.getByLabel('Buscar time').fill('napoli');
   await page.getByRole('button', { name: /^Napoli/ }).click();
+  await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Confirmar inscrição' }).click();
 
   await expect(page.getByRole('heading', { name: 'Carlinha, Napoli' })).toBeVisible();
@@ -26,6 +27,12 @@ test('jogador se inscreve, envia comprovante e a organização confirma e sortei
   await page.getByRole('button', { name: 'Enviar comprovante' }).click();
   await expect(page.getByText(/Comprovante recebido/)).toBeVisible();
 
+  await page.getByRole('button', { name: 'Sair' }).click();
+  await page.goto('./#/entrar');
+  await page.getByLabel('E-mail').fill('carla.mendes@gmail.com');
+  await page.getByLabel('Senha').fill('carlinha2026');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Minha inscrição' })).toBeVisible();
   await page.getByRole('button', { name: 'Sair' }).click();
   await page.getByRole('link', { name: 'Entrar', exact: true }).click();
   await page.getByRole('button', { name: 'Entrar como organizador' }).click();

@@ -11,7 +11,12 @@ export const TAMANHO_MAXIMO = 5 * 1024 * 1024;
 function erro(e: { message?: string; code?: string } | null): never {
   const msg = e?.message ?? '';
   if (e?.code === 'P0001' || e?.code === '42501') throw new Error(msg);
-  if (/Database error saving new user/i.test(msg)) throw new Error('Use seu e-mail @involves.com.');
+  // O banco recusa a conta nova sem o convite certo; o Supabase devolve só esta mensagem genérica.
+  if (/invalid login credentials/i.test(msg)) throw new Error('E-mail ou senha incorretos. Esqueceu a senha? Use "Primeiro acesso ou esqueci a senha".');
+  if (/email not confirmed/i.test(msg)) throw new Error('Termine o primeiro acesso: confirme o código que chegou no e-mail.');
+  if (/should be different/i.test(msg)) throw new Error('A nova senha precisa ser diferente da anterior.');
+  if (/password should|weak password|at least/i.test(msg)) throw new Error('Senha fraca: use pelo menos 8 caracteres, misturando letras e números.');
+  if (/Database error saving new user/i.test(msg)) throw new Error('Código de convite inválido. Peça o código no grupo do campeonato.');
   if (/rate limit|security purposes/i.test(msg)) throw new Error('Muitas tentativas. Espere um minuto e tente de novo.');
   if (/expired|invalid/i.test(msg)) throw new Error('Código inválido ou vencido. Peça um novo.');
   if (/fetch|network/i.test(msg)) throw new Error('Sem conexão com o servidor. Confira a internet e tente de novo.');
@@ -56,14 +61,33 @@ export class SupabaseApi implements Api {
     return () => data.subscription.unsubscribe();
   }
 
-  async enviarCodigo(email: string) {
-    const { error } = await this.sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  async enviarCodigo(email: string, convite = '') {
+    const { error } = await this.sb.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true, data: { convite: convite.trim().toUpperCase() } },
+    });
     if (error) erro(error);
   }
 
   async verificarCodigo(email: string, codigo: string) {
     const { error } = await this.sb.auth.verifyOtp({ email, token: codigo, type: 'email' });
     if (error) erro(error);
+  }
+
+  async entrarComSenha(email: string, senha: string) {
+    const { error } = await this.sb.auth.signInWithPassword({ email, password: senha });
+    if (error) erro(error);
+  }
+
+  async definirSenha(senha: string) {
+    const { error } = await this.sb.auth.updateUser({ password: senha });
+    if (error) erro(error);
+  }
+
+  async precisaConvite() {
+    const { data, error } = await this.sb.rpc('precisa_convite');
+    if (error) erro(error);
+    return !!data;
   }
 
   async sair() {
@@ -106,6 +130,12 @@ export class SupabaseApi implements Api {
     const { data, error } = await this.sb.from('dados_privados').select('*');
     if (error) erro(error);
     return (data ?? []) as DadosPrivados[];
+  }
+
+  async emailsJogadores() {
+    const { data, error } = await this.sb.from('perfis').select('id, email');
+    if (error) erro(error);
+    return Object.fromEntries((data ?? []).map((p) => [p.id, p.email]));
   }
 
   async auditoria() {
@@ -192,6 +222,12 @@ export class SupabaseApi implements Api {
   }
   async apagarPlacar(chave: string) {
     await this.rpc('apagar_placar', { p_chave: chave });
+  }
+  async verConvite() {
+    return (await this.rpc<string>('ver_convite')) ?? '';
+  }
+  async definirConvite(codigo: string) {
+    await this.rpc('definir_convite', { p_codigo: codigo });
   }
   async definirPapel(email: string, papel: Exclude<Papel, 'dono'>) {
     await this.rpc('definir_papel', { p_email: email, p_papel: papel });

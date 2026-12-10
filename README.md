@@ -3,8 +3,8 @@
 Site de inscrição e chaveamento do campeonato de EA Sports FC 26 do churrasco de fim de ano (18/12/2026, 19h, dois PS5).
 
 - **Site:** GitHub Pages (React + Vite, rotas com `#`).
-- **Banco e login:** Supabase (Postgres com RLS, login por código no e-mail @involves.com, comprovantes num bucket privado).
-- **Modo demonstração:** sem Supabase configurado, o site roda com dados de exemplo salvos no navegador. Código de entrada: `123456`.
+- **Banco e login:** Supabase (Postgres com RLS, login com e-mail e senha, confirmado por código no primeiro acesso, comprovantes num bucket privado).
+- **Modo demonstração:** sem Supabase configurado, o site roda com dados de exemplo salvos no navegador. Código do primeiro acesso: `123456`.
 
 ## Rodar no computador
 
@@ -28,14 +28,14 @@ Abre em http://localhost:5173/copa-involves/. Para usar o Supabase de verdade, c
 Conta do GitHub: **pessoal (jrkraeski)**. Confira com `gh auth status` antes de qualquer push.
 
 1. **Supabase** (plano gratuito): crie o projeto em supabase.com, região São Paulo.
-2. **Login por código:**
+2. **Login (e-mail e senha; código só no primeiro acesso e para trocar a senha):**
    - Em *Authentication > Sign In / Providers > Email*, deixe ligado, com *Email OTP length* = 6.
    - Em *Authentication > Emails > SMTP Settings*, configure um SMTP próprio. O envio embutido do plano grátis quase não manda e-mails. Um Gmail com senha de app serve: `smtp.gmail.com`, porta 465.
    - Em *Templates*, troque **Confirm sign up** e **Magic link or OTP** por um texto com `{{ .Token }}`, o código de 6 números.
    - Em *Rate Limits*, suba o limite de e-mails para uns 60 por hora.
    - Em *URL Configuration*, coloque o endereço do site.
 3. Aplique as migrações: `npx supabase link --project-ref <ref>` e `npx supabase db push --remote` (ou rode o workflow "Aplicar migrações no Supabase").
-4. Confira em *Table Editor > config* a chave Pix, o WhatsApp e o `email_dono`. Quem entra com o `email_dono` vira dono automaticamente.
+4. No *SQL Editor*, defina o dono: `update public.dono set email = 'seu@email';` (fica fora do repositório). Quem entra com esse e-mail vira dono. Depois, na página Organização, confira a chave Pix e o WhatsApp.
 5. **GitHub**: crie o repositório `copa-involves`, em *Settings > Pages* escolha "GitHub Actions" e em *Settings > Secrets and variables > Actions > Variables* crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. A chave `anon` é pública por natureza; a segurança está nas regras do banco. **Nunca** coloque a `service_role` no repositório.
 6. Faça push no `main`: o workflow "Testes" roda e, se passar, "Publicar site" coloca no ar.
 

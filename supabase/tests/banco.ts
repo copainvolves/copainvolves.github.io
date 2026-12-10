@@ -13,7 +13,7 @@ const SUPABASE_MINIMO = `
   grant usage on schema public to anon, authenticated, service_role;
   create schema auth;
   grant usage on schema auth to anon, authenticated;
-  create table auth.users (id uuid primary key, email text not null);
+  create table auth.users (id uuid primary key, email text not null, raw_user_meta_data jsonb not null default '{}');
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant execute on function auth.uid() to anon, authenticated;
@@ -40,10 +40,13 @@ export async function criarBanco() {
 
 export type Banco = Awaited<ReturnType<typeof criarBanco>>;
 
-/** Cria uma conta como o Supabase Auth faria (dispara o gatilho de perfil). */
-export async function criarConta(db: Banco, email: string) {
+/** Código de convite usado nos testes. */
+export const CONVITE = 'CHURRAS26';
+
+/** Cria uma conta como o Supabase Auth faria (dispara o gatilho de perfil), com o convite nos metadados. */
+export async function criarConta(db: Banco, email: string, convite: string = CONVITE) {
   const id = crypto.randomUUID();
-  await db.query('insert into auth.users (id, email) values ($1, $2)', [id, email]);
+  await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [id, email, JSON.stringify({ convite })]);
   return id;
 }
 

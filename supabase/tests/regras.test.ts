@@ -1,6 +1,6 @@
 // Prova as regras de acesso e do torneio direto no banco, como o site chamaria.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type Banco, como, criarBanco, criarConta, rpc } from './banco';
+import { type Banco, como, CONVITE, criarBanco, criarConta, rpc } from './banco';
 
 let db: Banco;
 let dono: string, ana: string, beto: string;
@@ -11,14 +11,42 @@ const linhas = async (user: string | null, sql: string) => (await como(db, user,
 
 beforeEach(async () => {
   db = await criarBanco();
+  await db.query('update public.convite set codigo = $1', [CONVITE]);
   dono = await criarConta(db, 'jose.kraeski@involves.com');
   ana = await criarConta(db, 'ana@involves.com');
   beto = await criarConta(db, 'beto@involves.com');
 });
 
 describe('contas', () => {
-  it('recusa e-mail de fora da empresa', async () => {
-    await expect(criarConta(db, 'alguem@gmail.com')).rejects.toThrow('Use seu e-mail @involves.com');
+  it('aceita qualquer e-mail com o código de convite certo', async () => {
+    const id = await criarConta(db, 'alguem@gmail.com', ' churras26 ');
+    expect(await linhas(id, 'select papel from public.perfis')).toEqual([{ papel: 'jogador' }]);
+  });
+
+  it('sem o convite certo, não cria conta', async () => {
+    await expect(criarConta(db, 'alguem@gmail.com', '')).rejects.toThrow('Código de convite inválido');
+    await expect(criarConta(db, 'alguem@gmail.com', 'CHUTE')).rejects.toThrow('Código de convite inválido');
+    expect((await db.query('select 1 from auth.users where email = \'alguem@gmail.com\'')).rows).toHaveLength(0);
+  });
+
+  it('com o convite desligado, qualquer e-mail cria conta', async () => {
+    expect(await rpc(db, null, 'precisa_convite')).toBe(true);
+    await rpc(db, dono, 'definir_convite', ['']);
+    expect(await rpc(db, null, 'precisa_convite')).toBe(false);
+    expect(await criarConta(db, 'alguem@gmail.com', '')).toBeTruthy();
+  });
+
+  it('só a organização vê e troca o convite', async () => {
+    await expect(linhas(null, 'select * from public.convite')).rejects.toThrow(/permission denied/);
+    await expect(linhas(ana, 'select * from public.convite')).rejects.toThrow(/permission denied/);
+    await expect(rpc(db, ana, 'ver_convite')).rejects.toThrow('Só a organização');
+    await expect(rpc(db, ana, 'definir_convite', ['HACK'])).rejects.toThrow('Só a organização');
+    expect(await rpc(db, dono, 'ver_convite')).toBe(CONVITE);
+    await expect(rpc(db, dono, 'definir_convite', ['a b'])).rejects.toThrow('de 4 a 24');
+    await rpc(db, dono, 'definir_convite', ['copa-2026']);
+    expect(await rpc(db, dono, 'ver_convite')).toBe('COPA-2026');
+    await expect(criarConta(db, 'novo@gmail.com')).rejects.toThrow('Código de convite inválido');
+    expect(await criarConta(db, 'novo@gmail.com', 'Copa-2026')).toBeTruthy();
   });
 
   it('dá o papel de dono só ao e-mail configurado', async () => {
@@ -39,7 +67,7 @@ describe('contas', () => {
     const novo = await criarConta(db, 'Dono.Pessoal@gmail.com');
     const r = await db.query<{ id: string; papel: string }>('select id, papel from public.perfis where papel in (\'dono\', \'organizador\') order by papel');
     expect(r.rows).toEqual([{ id: dono, papel: 'organizador' }, { id: novo, papel: 'dono' }]);
-    await expect(criarConta(db, 'outro@gmail.com')).rejects.toThrow('Use seu e-mail @involves.com');
+    await expect(criarConta(db, 'outro@gmail.com', 'ERRADO')).rejects.toThrow('Código de convite inválido');
   });
 
   it('jogador vê só o próprio perfil', async () => {
@@ -88,13 +116,15 @@ describe('inscrição', () => {
     await inscrever(ana, 'Aninha', 1);
     await expect(inscrever(beto, 'Beto', 1)).rejects.toThrow('Esse time já tem dono');
     await expect(inscrever(ana, 'Outra', 2)).rejects.toThrow('Você já tem uma inscrição');
-    await expect(inscrever(beto, 'aninha', 3)).rejects.toThrow('Esse apelido já está em uso');
+    await expect(inscrever(beto, 'aninha', 3)).rejects.toThrow('Esse nome já está na chave');
   });
 
   it('valida os dados', async () => {
-    await expect(rpc(db, ana, 'fazer_inscricao', ['A', 'Ana Silva', '48999990000', 1])).rejects.toThrow('apelido');
-    await expect(rpc(db, ana, 'fazer_inscricao', ['Ana', 'Ana', '48999990000', 1])).rejects.toThrow('nome e sobrenome');
-    await expect(rpc(db, ana, 'fazer_inscricao', ['Ana', 'Ana Silva', '9999', 1])).rejects.toThrow('WhatsApp');
+    await expect(rpc(db, ana, 'fazer_inscricao', ['A', '', '', 1])).rejects.toThrow('nome na chave');
+    await expect(rpc(db, ana, 'fazer_inscricao', ['Ana', '', '9999', 1])).rejects.toThrow('WhatsApp');
+    await expect(rpc(db, ana, 'fazer_inscricao', ['Ana', '', '', 99999])).rejects.toThrow('Escolha um time');
+    // Só nome na chave e time bastam.
+    expect(await rpc(db, ana, 'fazer_inscricao', ['Ana', '', '', 1])).toBeTruthy();
     await expect(rpc(db, ana, 'fazer_inscricao', ['Ana', 'Ana Silva', '48999990000', 99999])).rejects.toThrow('time');
   });
 

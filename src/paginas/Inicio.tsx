@@ -61,7 +61,7 @@ export function Inicio() {
         <ol className="passos-como">
           <li>
             <b>Entre e se inscreva</b>
-            Entre com seu e-mail @involves.com, sem senha. Informe nome, apelido, WhatsApp e o time. Cada time tem um dono só.
+            Crie seu acesso com e-mail e senha. Escolha o nome que vai aparecer na chave e o seu time. Cada time tem um dono só.
           </li>
           <li>
             <b>Pague e envie o comprovante</b>

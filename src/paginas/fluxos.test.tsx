@@ -40,7 +40,7 @@ describe('visitante', () => {
 
   it('é mandado para o login ao tentar se inscrever', async () => {
     abrir('/inscricao');
-    expect(await screen.findByRole('link', { name: 'Entrar com e-mail' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Entrar ou criar acesso' })).toBeInTheDocument();
   });
 
   it('não acessa a organização pelo endereço', async () => {
@@ -50,23 +50,31 @@ describe('visitante', () => {
 });
 
 describe('jogador', () => {
-  it('entra com código, se inscreve em 3 etapas e vê o Pix', async () => {
+  it('cria acesso com código e senha, se inscreve com nome e time e vê o Pix', async () => {
     const u = userEvent.setup();
     abrir('/entrar');
-    await u.type(await screen.findByLabelText('E-mail da Involves'), 'ana.souza@involves.com');
+    await u.click(await screen.findByRole('button', { name: 'Criar acesso ou trocar senha' }));
+    await u.type(screen.getByLabelText('E-mail'), 'ana.souza@gmail.com');
+    expect(screen.queryByLabelText('Código de convite')).not.toBeInTheDocument();
     await u.click(screen.getByRole('button', { name: 'Receber código' }));
     await u.type(await screen.findByLabelText('Código de 6 números'), CODIGO_DEMO);
-    await u.click(screen.getByRole('button', { name: 'Entrar' }));
+    await u.click(screen.getByRole('button', { name: 'Confirmar código' }));
 
-    await u.type(await screen.findByLabelText(/Nome completo/), 'Ana Souza');
-    await u.type(screen.getByLabelText(/Apelido na chave/), 'Aninha');
-    await u.type(screen.getByLabelText(/WhatsApp/), '48 99999-1234');
-    await u.click(screen.getByRole('button', { name: 'Continuar' }));
+    await u.type(await screen.findByLabelText('Nova senha'), 'curta');
+    await u.type(screen.getByLabelText('Repita a senha'), 'curta');
+    await u.click(screen.getByRole('button', { name: 'Salvar senha e continuar' }));
+    expect(await screen.findByText('Use pelo menos 8 caracteres.')).toBeInTheDocument();
+    await u.clear(screen.getByLabelText('Nova senha'));
+    await u.clear(screen.getByLabelText('Repita a senha'));
+    await u.type(screen.getByLabelText('Nova senha'), 'golaco2026');
+    await u.type(screen.getByLabelText('Repita a senha'), 'golaco2026');
+    await u.click(screen.getByRole('button', { name: 'Salvar senha e continuar' }));
+
+    await u.type(await screen.findByLabelText(/Seu nome na chave/), 'Aninha');
+    await u.click(screen.getByRole('button', { name: 'Confirmar inscrição' }));
     expect(await screen.findByText('Confirme que leu o regulamento.')).toBeInTheDocument();
     await u.click(screen.getByRole('checkbox'));
-    await u.click(screen.getByRole('button', { name: 'Continuar' }));
-
-    await u.selectOptions(await screen.findByLabelText('Filtrar por liga'), 'Serie A');
+    await u.selectOptions(screen.getByLabelText('Filtrar por liga'), 'Serie A');
     expect(screen.getByRole('button', { name: /Juventus/ })).toBeDisabled();
     await u.click(screen.getByRole('button', { name: /^Napoli/ }));
     await u.click(screen.getByRole('button', { name: 'Confirmar inscrição' }));
@@ -75,10 +83,45 @@ describe('jogador', () => {
     expect(screen.getByRole('heading', { name: 'Aninha, Napoli' })).toBeInTheDocument();
     expect(screen.getByText(/0014br\.gov\.bcb\.pix/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Avisar no WhatsApp' })).toHaveAttribute('href', expect.stringContaining('wa.me/5548999990000'));
+
+    // Das próximas vezes, entra com e-mail e senha.
+    await api.sair();
+    await expect(api.entrarComSenha('ana.souza@gmail.com', 'errada123')).rejects.toThrow('E-mail ou senha incorretos');
+    await api.entrarComSenha('ana.souza@gmail.com', 'golaco2026');
+    expect((await api.sessao())?.email).toBe('ana.souza@gmail.com');
+  });
+
+  it('entra com e-mail e senha pela tela', async () => {
+    await entrar('beto@gmail.com');
+    await api.definirSenha('senhaforte1');
+    await api.sair();
+    const u = userEvent.setup();
+    const r = abrir('/entrar');
+    await u.type(await screen.findByLabelText('E-mail'), 'beto@gmail.com');
+    await u.type(screen.getByLabelText('Senha'), 'senhaforte1');
+    await u.click(screen.getByRole('button', { name: 'Entrar' }));
+    await waitFor(() => expect(r.state.location.pathname).toBe('/inscricao'));
+  });
+
+  it('com o convite ligado, a tela pede o código e recusa sem ele', async () => {
+    await entrar(EMAIL_DONO_DEMO);
+    await api.definirConvite('copa-2026');
+    await api.sair();
+    const u = userEvent.setup();
+    abrir('/entrar');
+    await u.click(await screen.findByRole('button', { name: 'Criar acesso ou trocar senha' }));
+    await u.type(screen.getByLabelText('E-mail'), 'estranho@gmail.com');
+    await u.type(await screen.findByLabelText('Código de convite'), 'errado');
+    await u.click(screen.getByRole('button', { name: 'Receber código' }));
+    expect(await screen.findByText(/Código de convite inválido/)).toBeInTheDocument();
+    await u.clear(screen.getByLabelText('Código de convite'));
+    await u.type(screen.getByLabelText('Código de convite'), 'COPA-2026');
+    await u.click(screen.getByRole('button', { name: 'Receber código' }));
+    expect(await screen.findByLabelText('Código de 6 números')).toBeInTheDocument();
   });
 
   it('envia o comprovante e passa para conferência', async () => {
-    await entrar('beto@involves.com');
+    await entrar('beto@gmail.com');
     await api.fazerInscricao({ apelido: 'Beto', nome: 'Beto Silva', whatsapp: '48999990000', timeId: 100 });
     const u = userEvent.setup();
     abrir('/inscricao');
@@ -89,7 +132,7 @@ describe('jogador', () => {
   });
 
   it('recusa arquivo que não é comprovante', async () => {
-    await entrar('beto@involves.com');
+    await entrar('beto@gmail.com');
     await api.fazerInscricao({ apelido: 'Beto', nome: 'Beto Silva', whatsapp: '48999990000', timeId: 100 });
     const u = userEvent.setup({ applyAccept: false });
     abrir('/inscricao');
@@ -99,7 +142,7 @@ describe('jogador', () => {
   });
 
   it('não vê a organização nem sorteia', async () => {
-    await entrar('beto@involves.com');
+    await entrar('beto@gmail.com');
     await expect(api.sortear()).rejects.toThrow('Só a organização');
     abrir('/');
     await screen.findByText('Jogador');

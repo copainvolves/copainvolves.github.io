@@ -25,7 +25,7 @@ export function Inscritos() {
           <h2>Inscritos</h2>
           <p className="apagado">
             {r.ordenadas.length
-              ? `${r.confirmadas.length} confirmados de ${r.ordenadas.length} inscritos, para ${pub.data.config.limite_vagas} vagas. Nome completo e contato só a organização vê.`
+              ? `${r.confirmadas.length} confirmados de ${r.ordenadas.length} inscritos, para ${pub.data.config.limite_vagas} vagas. E-mail e contato só a organização vê.`
               : 'Ninguém se inscreveu ainda.'}
           </p>
         </div>
