@@ -14,7 +14,7 @@ jobs:
     if: vars.VITE_SUPABASE_URL != ''
     steps:
       - run: |
-          curl -fsS "$URL/rest/v1/config?select=id" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" > /dev/null
+          curl -fsS "$URL/rest/v1/config?select=id" -H "apikey: $KEY" > /dev/null
         env:
           URL: ${{ vars.VITE_SUPABASE_URL }}
           KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
